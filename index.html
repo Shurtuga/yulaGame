@@ -55,7 +55,6 @@ header{z-index:4}
  #homeActions{display:flex;align-items:center;bottom:5dvh;width:min(94vw,760px)}
  #play{min-width:0;width:30%;font-size:clamp(15px,3vw,22px);gap:5px;padding:4px}
  #links{flex:1;gap:6px}
- #morePanel{grid-template-columns:repeat(3,minmax(0,1fr))}
  #home h1{top:5%;font-size:min(11vh,6vw)}
 }
 @media(max-height:480px) and (max-width:500px){
@@ -216,6 +215,10 @@ button.danger{color:#982b26;background:#ffe4d7}
 #pool{height:auto;width:100%;border-radius:20px;touch-action:none}
 
 .sheet{scrollbar-gutter:stable}
+.mapTabs{display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:5px;margin:14px -35px 0}
+.mapTabs button{width:100%;height:42px;padding:3px 0;font-size:clamp(12px,3.55vw,16px)}
+.mapTabs button[aria-pressed=true]{background:#ffca58}
+.sheet:has(.mapTabs){height:91dvh;scroll-padding-top:116px}
 #houseBar,.rooms,.puzzle{animation:appear .26s ease-out}
 #reeds{position:absolute;right:3%;bottom:16%;font-size:14px;width:auto;padding:8px 15px;height:auto;background:#ffdd91}
 @media(max-height:560px){#houseBar{top:3%;width:57%}#houseBar button{padding:5px 7px}#bond{display:none}#room{bottom:3px}}
@@ -990,8 +993,30 @@ function add(parent,label,action,cls=''){
 }
 function textLine(t){let p=document.createElement('p');p.textContent=t;items.append(p)}
 function page(title){show(title);items.className=''}
+function mapSection(active){
+ page('Карта')
+ let tabs=document.createElement('span')
+ tabs.className='mapTabs'
+ tabs.setAttribute('role','group')
+ tabs.setAttribute('aria-label','Разделы карты')
+ $('.sheet h2').append(tabs)
+ for(let [label,open] of [['Уровни',atlas],['Приключения',adventures],['Режимы',modePage]]){
+ let b=add(tabs,label,open)
+ b.setAttribute('aria-pressed',String(open===active))
+ if(open===active)b.focus({preventScroll:true})
+ }
+}
+function adventures(){
+ mapSection(adventures)
+ let ready=Object.values(data.jobs).filter(j=>j.at<=Date.now()).length
+ add(items,'<b>Походы</b><small>'+(ready?'Можно забрать находки · '+ready:'Отправь котят на поиски сокровищ')+'</small>',trips,'rowBtn')
+ let hunt=add(items,'<b>Поиск сокровищ</b><small>Фрагменты карты · '+data.pieces+' / 3</small>',()=>treasure(),'rowBtn')
+ hunt.disabled=data.pieces<3
+ if(hunt.disabled)textLine('Ищи фрагменты в бутылках на реке и в походах.')
+ add(items,'<b>Рыбалка</b><small>Отправиться на причал · В садке '+data.bag.length+'</small>',()=>{arriveRoom(5);fishing()},'rowBtn')
+}
 function modePage(){
- page('Режимы игры')
+ mapSection(modePage)
  modes.forEach(([n,d],i)=>add(items,'<b>'+n+'</b><small>'+d+(i===1?' Рекорд '+data.record:i===3?' Рекорд '+data.rain:'')+'</small>',()=>{player=0;duel=board=null;launch(i===0?data.done%100:0,i)},'rowBtn'))
 }
 function journal(section=0){
@@ -1045,7 +1070,7 @@ function drawingCat(x,y,s,id,sleeping=false){
  cat(x,y,s);doze=painting=false;activeCat=old
 }
 function atlas(){
- page('Карта путешествия')
+ mapSection(atlas)
  textLine('★ '+Object.values(data.stars).reduce((a,b)=>a+b,0)+' / 300 · '+data.done+' из 100')
  textLine('Ищи знаки тайников у берегов. Улов остаётся у тебя после победы. Таймер идёт с первого прыжка. По звезде за финиш, путь без щита и улов от 3 рыбов.')
  let map=document.createElement('div');map.className='atlas';items.append(map)
@@ -1700,7 +1725,7 @@ function menu(){
  $('#play span').textContent=data.done&&data.done<100?'Продолжить':'Играть'
 }
 let retries=0,spentShield=false
-function show(title){previewItem=null;panel.hidden=false;$('#heading').textContent=title;items.replaceChildren();$('.sheet').scrollTop=0;$('#close').focus()}
+function show(title){previewItem=null;panel.hidden=false;$('.mapTabs')?.remove();$('#heading').textContent=title;items.replaceChildren();$('.sheet').scrollTop=0;$('#close').focus()}
 $('#close').onclick=()=>{panel.hidden=true;if(stage==='result')menu();trialActive=false}
 panel.onclick=e=>{if(e.target===panel)$('#close').click()}
 document.onkeydown=e=>{if(e.key==='Escape'){if(!panel.hidden)$('#close').click();else menu()}}
@@ -1708,11 +1733,9 @@ $('#map').onclick=atlas
 $('#more').onclick=()=>{
  page('Ещё')
  let grid=document.createElement('div')
- grid.className='moreGrid';grid.id='morePanel';items.append(grid)
+ grid.className='moreGrid';items.append(grid)
  const links=[
- ['modes','Режимы',modePage,'<path fill="#ffcb4b" d="M20 2L5 20H15L12 34L31 13H20Z"/>'],
- ['dock','Рыбалка',()=>{arriveRoom(5);fishing()},'<use href="#fish" width="36" height="36" stroke="none"/>'],
- ['outing','Походы',trips,'<circle cx="18" cy="18" r="15" fill="#a2e3dd"/><path fill="#ff855c" d="M26 8L22 22L10 28L14 14Z"/><path fill="#fff" d="M10 28L14 14L22 22Z"/>'],
+ ['feats','Испытания',feats,'<use href="#cup" width="36" height="36"/>'],
  ['badges','Дневник',()=>journal(),'<path fill="#ffc16b" d="M7 4H30V32H7Z"/><path fill="#fff" d="M13 4V32M4 11H9M4 18H9M4 25H9M18 11H25M18 17H25"/>'],
  ['family','Котята',roster,'<path fill="#ffab51" d="M4 17L4 4L13 10Q18 8 23 10L32 4V17C40 37 -4 37 4 17Z"/><path d="M12 17V19M24 17V19M17 23H19"/>'],
  ['closet','Гардероб',wardrobe,'<path fill="#9acddd" d="M3 11L13 4Q18 14 23 4L33 11L29 18L25 16V31H11V16L7 18Z"/>']
@@ -3029,6 +3052,7 @@ function starsAbove(){
 }
 function trips(){
  page('Экспедиции')
+ if(stage==='menu')add(items,'‹ К приключениям',adventures,'rowBtn')
  textLine('Фрагменты карты · '+data.pieces+' / 3')
  let map=add(items,'Отправиться за сокровищами',()=>{if(data.pieces>=3)treasure()},'rowBtn next');map.disabled=data.pieces<3
  textLine('Ищи бутылки на реке или отправляй друзей в путь. Они вернутся даже после закрытия игры.')
@@ -3062,6 +3086,7 @@ function trips(){
 function treasure(){
  let n=data.charts.length%3
  page(['Заброшенный маяк','Подводный дворец','Остров гигантских кошек'][n])
+ if(stage==='menu')add(items,'‹ К приключениям',adventures,'rowBtn')
  textLine('Пройди по следам слева направо. Найди три ключа среди камней. Промах возвращает к началу.')
  let path=Array.from({length:5},()=>roll(3)),step=0
  let box=document.createElement('div');box.className='puzzle';box.style.setProperty('--sky',['#ffd5a1','#7eddda','#d8aff5'][n]);items.append(box)
