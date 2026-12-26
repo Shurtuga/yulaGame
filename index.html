@@ -272,7 +272,8 @@ function stone(a,drop=0){
 }
 
 let ink='#763515',orange='#ff8d1c',cream='#fff5d9',stripe='#db5110';
-function cat(x,y,s,j=0,back=false,step=0){
+function cat(x,y,s,j=0,back=false,step=0,pose=null,nod=0){
+ let nap=pose?.nap||0,dir=pose?.dir||0
  let id=painting?activeCat:hero(),coat=family[id]
  let indoors=stage==='house'&&panel.hidden
  let happy=indoors?T-pats[id]:stage==='menu'&&!painting&&panel.hidden?T-petted:10
@@ -286,7 +287,8 @@ function cat(x,y,s,j=0,back=false,step=0){
  let tilt=flying?(motion.u-current.u)*.14*reach:0
  e(0,2,54-14*reach,12-4*reach,'#52321c42')
  at(0,-j*96,1-.045*reach+.065*crouch,tilt,1-.14*crouch+.08*stretch+.009*Math.sin(T*3))
- at(28,-18,1,Math.sin(T*3)*.14+.45*stretch)
+ let tailSide=pose?pose.tailSide:1
+ at(28*tailSide,-18,tailSide,Math.sin(T*3+id)*.14+.45*stretch+.46*nap,1)
  let tail='M0 0Q49 12 47 -23Q45 -42 61 -39';p(tail,null,ink,26);p(tail,null,orange,19);p('M29 -11L33 6M38 -21l17 3',null,stripe,6);p('M51 -36Q55 -41 61 -39',null,cream,17);end()
  e(0,-37,43,41,orange,ink,4)
  if(!painting&&(data.hat===10||data.hat===11)){
@@ -298,17 +300,19 @@ function cat(x,y,s,j=0,back=false,step=0){
  if(!back)e(0,-29,25,29,cream)
  for(let k of [-1,1]){
  at(0,0,k,0,1)
- let lift=Math.max(0,k*step)*10
+ let lift=Math.max(0,k*step)*(pose?15:10)
  e(33+reach*4,-14+14*reach-lift*.45,16,14+4*reach,orange,ink,3)
  e(32+reach*5,-7+20*reach-lift*.5,12,8,cream,ink,2.5)
- at(17,-32,1,-.82*reach-.17*step*k)
+ let tap=pose&&k*dir>0?pose.swat:0
+ at(17+tap*11,-32+tap*6,1,-.82*reach-.17*step*k-1.36*tap-.56*nap,1+.38*tap)
  e(0,13,12,19,orange,ink,2.8)
  e(0,26+stretch*7-lift,13,10,cream,ink,3)
  end();end()
  }
  // The ears, face, glasses and hat share one rigid head transform.
  let nuzzle=happy<1?Math.sin(PI*happy)**2:0
- at(0,-85-6*reach+step*1.4-5*nuzzle,1,-tilt*.35+.025*step-.12*nuzzle)
+ at(8*dir-9*nap,-85-6*reach+step*1.4-5*nuzzle+nap*(31+2*Math.sin(T*2+id))+nod*16,1,
+ -tilt*.35+.025*step-.12*nuzzle-.18*nap+.055*dir)
  c.translate(0,85)
  for(let k of [-1,1]){
  at(0,0,k,0,1)
@@ -329,14 +333,14 @@ function cat(x,y,s,j=0,back=false,step=0){
  p('M-7 -128Q0 -91 7 -128',stripe)
  if(!back){
  p('M-38 -57Q-27 -71 -13 -74Q0 -86 13 -74Q27 -71 38 -57Q0 -33 -38 -57',cream)
- if(!painting&&yawn())e(0,-60,7,9,'#b33129',ink,2);else p('M-11 -64Q0 -55 11 -64Q0 -41 -11 -64','#f66e70',ink,2)
+ if(doze)p('M-10 -64Q0 -59 10 -64',null,ink,2.4);else if(!painting&&yawn())e(0,-60,7,9,'#b33129',ink,2);else p('M-11 -64Q0 -55 11 -64Q0 -41 -11 -64','#f66e70',ink,2)
  p('M-15 -67Q-9 -59 0 -67Q9 -59 15 -67M0 -67v-5',null,ink,2.6)
  p('M-6 -73Q0 -78 6 -73Q0 -64 -6 -73','#85412f')
  }else{p('M-8 -39Q0 -18 8 -39M-7 -25Q0 -9 7 -25',stripe)}
  if(!painting&&yawn())e(0,-56+Math.sin(T*8)*3,5,7,'#ff8593')
  if(!painting){glasses();accessory()}
  end()
- if(!painting)scarf()
+ if(!painting){at(5*dir,nap*24+nod*12);scarf();end()}
  end();end()
 }
 function yawn(){return (stage==='menu'||stage==='ready')&&(T-idle)%8>7.1}
@@ -447,7 +451,12 @@ function shore(y){
  }
  for(let k of [-1,1]){
  let x=k*Math.min(w*.74,440)
- if([1,2].includes(world)){broadTree(x,-170,.8*b+.23);broadTree(k*w*.42,-295,.58*b)}
+ if(world===1||world===2){
+ // Both rows share the same width cap. A crown extends at most 95 units either side.
+ let outer=Math.min(W*.36,440),scale=Math.min(1,outer/273)
+ broadTree(k*outer*.40,-291,.57*scale)
+ broadTree(k*outer,-156,scale)
+ }
  if([3,4].includes(world)||world===6&&k<0){pine(x,-175,b+.23,world===3);pine(x*.72,-228,.66*b,world===3)}
  if(world===5||world===7)palm(x,-120,.47+b*.46)
  if(world===7||world===8||world===9){
@@ -643,7 +652,7 @@ function place(i,x,y){
  let o=itemState(i),[,,w,h]=layouts[i]
  o.x=fit(x,-roomWidth/2+w/2,roomWidth/2-w/2);o.y=fit(y,roomTop+h/2,roomBottom-h/2)
 }
-function furnitureArt(i,v){
+function furnitureArt(i,v,swing=0){
  let [,base,shade,trim]=fabrics[v],wood='#83452e',light='#fff9de',dark='#572f29'
  let [,,w,h]=layouts[i]
  function box(x,y,a,b,r,color,l=wood){c.beginPath();c.roundRect(x-a/2,y-b/2,a,b,r);paint(color,l,3)}
@@ -676,7 +685,7 @@ function furnitureArt(i,v){
  }else if(i===3){
  e(0,71,52,15,base,wood,3);box(0,0,34,144,14,'#f2bd6d')
  for(let j=-5;j<=5;j++)e(0,j*12,16,4,null,wood,1.5)
- e(0,-72,53,14,base,wood,3);p('M38 -63V-26',null,wood,3);e(38,-24,13,13,trim,wood,2)
+ e(0,-72,53,14,base,wood,3);at(38,-63,1,.62*swing);p('M0 0V37',null,wood,3);e(0,39,13,13,trim,wood,2);end()
  }else if(i===4){
  e(0,0,23,23,base,wood,3);for(let j=-1;j<=1;j++)e(j*5,0,6,21,null,trim,2,.48)
  }else if(i===5){
@@ -783,7 +792,7 @@ function setEdit(on,id=-1){
 }
 function house(){
  screen(true);home.hidden=true;stage='house';$('#back').hidden=false;$('#room').hidden=false
- houseHits=[];pats.fill(-10);overview=false;pan=0;setEdit(false);walker={x:0,y:277,tx:0,ty:277,until:T+2,pace:0,vx:0,vy:0,speed:0,activity:-1,arrived:T}
+ houseHits=[];pats.fill(-10);overview=false;pan=0;setEdit(false);settleIn()
 }
 $('#arrange').onclick=()=>setEdit(!edit)
 $('#putAway').onclick=()=>{if(selected>=0)itemState(selected).show=false;setEdit(true);save()}
@@ -791,6 +800,8 @@ function pat(id=data.kitten){
  if(stage==='house'){
  if(T-pats[id]>.7){count('pet');save();play(0)}
  pats[id]=T
+ let a=residents.find(b=>b.id===id)
+ if(a?.action==='sleep'){releaseCat(a);a.until=roomTime+1.5}
  }else{
  if(T-petted>.7){count('pet');save();play(0)}
  petted=T
@@ -800,18 +811,18 @@ function patAt(x,y,drag=false){
  // Frontmost visible cat gets the touch. Coordinates are in room space.
  for(let i=houseHits.length-1;i>=0;i--){
  let o=houseHits[i],u=(x-o.x)/o.s,v=(y-o.y)/o.s
- if((u/67)**2+((v+86)/69)**2<1||Math.abs(u)<52&&v>=-55&&v<=9||u>43&&u<98&&v>-69&&v<-16){
+ if(((u-o.headX)/67)**2+((v+86-o.headY)/69)**2<1||Math.abs(u)<52&&v>=-55&&v<=9||u*o.tailSide>43&&Math.abs(u)<98&&v>-69&&v<-16){
  if(!drag||T-pats[o.id]>.7)pat(o.id)
  return true
  }
  }
  return false
 }
-function roomCat(id,x,y,s){
- houseHits.push({id,x,y,s})
+function roomCat(id,x,y,s,headX,headY,tailSide){
+ houseHits.push({id,x,y,s,headX,headY,tailSide})
  let t=(T-pats[id])/1.35
  if(t>=1)return
- at(x,y-161*s-44*t,1.15+.56*s)
+ at(x+headX*s,y+(headY-161)*s-44*t,1.15+.56*s)
  c.globalAlpha=1-ease((t-.53)/.47)
  spark(0,0,ease(t*7),0,4);end()
 }
@@ -822,9 +833,242 @@ function stack(){
 function hitPiece(x,y){
  return stack().reverse().find(i=>{let o=itemState(i),[,,w,h]=layouts[i];return Math.abs(o.x-x)<w/2+6&&Math.abs(o.y-y)<h/2+6})
 }
-function walkTo(x,y,i=-1){
- let a=walker;a.tx=fit(x,-500,500);a.ty=fit(y,60,428);a.activity=i;a.until=T+6+Math.hypot(a.x-a.tx,a.y-a.ty)/164;a.arrived=null
+// The room clock stops in the catalogue and while furniture is being moved.
+let residents=[],roomTime=0,nextMeeting=0,meeting=null,round=0
+const beds=[0,1,12,13,17],toys=[3,4,5]
+function settleIn(){
+ roomTime=round=0;nextMeeting=1.1;meeting=null
+ const spots=[[0,278],[-194,154],[145,117],[207,340],[-177,361],[-42,100]]
+ const ids=family.map((_,i)=>i).filter(i=>i!==data.kitten&&i<=Math.floor(data.done/5))
+ residents=[data.kitten,...ids].map((id,n)=>{
+ let [x,y]=spots[n]
+ return {id,x,y,tx:x,ty:y,s:n ? .67 : 1,vx:0,vy:0,pace:id,speed:0,turn:[0,1,2,4,5,0][n],socialAfter:0,nap:0,swat:0,dir:0,tailSide:1,
+ action:'idle',item:-1,arrived:0,until:n<3?2.3:.15+(n-3)*.51,manual:false}
+ })
+ walker=residents[0]
 }
+function sendCat(a,x,y,action,seconds,item=-1,manual=false){
+ a.tx=fit(x,-504,504);a.ty=fit(y,74,420)
+ a.action=action;a.item=item;a.manual=manual
+ a.duration=seconds;a.arrived=null
+ a.until=roomTime+4+Math.hypot(a.tx-a.x,a.ty-a.y)/85
+}
+function releaseCat(a){
+ a.action='idle';a.item=-1;a.manual=false;a.arrived=roomTime;a.until=roomTime+.18
+ a.tx=a.x;a.ty=a.y
+}
+function endMeeting(){
+ if(!meeting)return
+ for(let a of meeting.pair)releaseCat(a)
+ meeting=null;nextMeeting=roomTime+4+Math.random()*3
+}
+function roomSpot(a){
+ let best,score=-Infinity
+ for(let n=0;n<16;n++){
+ let x=fit(pan+(Math.random()-.5)*Math.min(930,W/roomScale()-118),-492,492)
+ let y=94+Math.random()*310
+ let space=300
+ for(let b of residents)if(b!==a)space=Math.min(space,Math.hypot(x-b.tx,(y-b.ty)*.9)/(a.s+b.s))
+ if(meeting?.ball){
+ let [l,r]=meeting.pair
+ if(x>l.tx&&x<r.tx)space=Math.min(space,Math.abs(y-l.ty)*.5)
+ }
+ for(let i of toys)if(enabled(i)){
+ let o=itemState(i)
+ space=Math.min(space,Math.hypot(o.x-x,o.y-y+37*a.s))
+ }
+ let value=Math.min(space,110)+.055*Math.min(270,Math.hypot(x-a.x,y-a.y))
+ if(value>score){best={x,y};score=value}
+ }
+ return best
+}
+function visit(a,i,manual=false){
+ let o=itemState(i),activity=beds.includes(i)?'sleep':toys.includes(i)?'play':i===19?'eat':'watch'
+ a.anchorX=o.x;a.anchorY=o.y
+ let sign=o.x>0?1:-1
+ let x=o.x,y=o.y
+ if(activity==='play'||activity==='eat'){
+ x-=sign*(i===3?50+43*a.s:22+49*a.s)
+ y+=i===3?73:24*a.s
+ }else if(activity==='sleep')y+=i===12||i===13?26:8
+ else y+=layouts[i][3]/2+22
+ let atGoal=b=>Math.hypot(x-b.tx,y-b.ty)<78*(a.s+b.s)
+ if(!manual&&activity==='play'&&residents.some(b=>a!==b&&atGoal(b))){
+ let other=2*o.x-x
+ if(Math.abs(other)<495)x=other
+ }
+ if(!manual&&residents.some(b=>a!==b&&atGoal(b)))return false
+ if(!manual&&meeting?.ball){
+ let [l,r]=meeting.pair
+ if(x>l.tx&&x<r.tx&&Math.abs(y-l.ty)<100)return false
+ }
+ sendCat(a,x,y,activity,activity==='sleep'?6+Math.random()*4:4.5,i,manual)
+ return true
+}
+function chooseActivity(a){
+ let kind=['walk','sleep','play','walk','play','sleep','watch'][a.turn++%7]
+ if(kind==='sleep'&&residents.filter(b=>b!==a&&b.action==='sleep').length>=Math.ceil(residents.length/3))kind='play'
+ let pool=kind==='sleep'?beds:kind==='play'?toys:kind==='watch'?[2,19]:[]
+ let options=pool.filter(i=>{
+ if(!enabled(i)||residents.some(b=>b!==a&&b.item===i))return false
+ let o=itemState(i)
+ return o.y+(i===3?73:i===2?90:i===12||i===13?26:20)>=50&&Math.abs(o.x-pan)<W/roomScale()/2+60
+ })
+ options.sort((i,j)=>{
+ let d=k=>Math.hypot(itemState(k).x-a.x,itemState(k).y-a.y)
+ return d(i)-d(j)
+ })
+ for(let i of options)if(visit(a,i))return
+ let {x,y}=roomSpot(a)
+ sendCat(a,x,y,kind==='sleep'?'sleep':'walk',kind==='sleep'?5+Math.random()*3:1.2+Math.random()*1.7)
+}
+function meetCats(){
+ let free=residents.filter(a=>!a.manual&&a.action!=='sleep'&&a.action!=='play'&&roomTime>=a.socialAfter)
+ if(free.length<2)return
+ free.sort((a,b)=>a.socialAfter-b.socialAfter||(b!==walker)-(a!==walker))
+ let pair=free.slice(0,2).sort((a,b)=>a.x-b.x)
+ let ball=round%2===0
+ let half=ball?104:34*(pair[0].s+pair[1].s)+4
+ let x,y,best=-Infinity
+ for(let row=0;row<5;row++)for(let col=-2;col<=2;col++){
+ let cx=fit(pan+col*72,-490+half,490-half),cy=102+row*73
+ let rating=0,space=150
+ for(let k=0;k<2;k++){
+ let a=pair[k],px=cx+(k?half:-half)
+ rating-=.12*Math.hypot(px-a.x,cy-a.y)
+ for(let b of residents)if(!pair.includes(b)){
+ space=Math.min(space,Math.hypot(px-b.tx,cy-b.ty)/(a.s+b.s))
+ if(ball&&Math.abs(cx-b.tx)<half)space=Math.min(space,Math.abs(cy-b.ty)/(a.s+b.s))
+ }
+ }
+ rating+=Math.min(105,space)
+ if(rating>best){best=rating;x=cx;y=cy}
+ }
+ round++
+ meeting={pair,ball,start:null,duration:ball?6.2:3.8}
+ pair.forEach((a,k)=>{
+ a.socialAfter=roomTime+9
+ sendCat(a,x+(k?half:-half),y,'pair',meeting.duration)
+ })
+}
+function walkTo(x,y,i=-1){
+ if(meeting?.pair.includes(walker))endMeeting()
+ if(i>=0){
+ for(let a of residents)if(a!==walker&&a.item===i)releaseCat(a)
+ visit(walker,i,true)
+ }else sendCat(walker,x,y,'walk',5,-1,true)
+ for(let a of residents)if(a!==walker&&Math.hypot(a.tx-walker.tx,a.ty-walker.ty)<72*(a.s+walker.s)){
+ if(a.action==='pair')endMeeting()
+ let {x,y}=roomSpot(a)
+ sendCat(a,x,y,'walk',1.8)
+ }
+}
+function updateRoom(dt){
+ roomTime+=dt
+ walker=residents.find(a=>a.id===data.kitten)
+ for(let a of residents){
+ a.s+=((a===walker?1:.67)-a.s)*(1-Math.exp(-7*dt))
+ if(a.item>=0){
+ let o=itemState(a.item)
+ if(!enabled(a.item))releaseCat(a)
+ else if((o.x!==a.anchorX||o.y!==a.anchorY)&&!visit(a,a.item,a.manual))releaseCat(a)
+ }
+ }
+ if(!meeting&&roomTime>=nextMeeting&&residents.length>=2){nextMeeting=roomTime+.35;meetCats()}
+ if(meeting){
+ let m=meeting
+ if(m.start===null&&m.pair.every(a=>a.arrived!==null))m.start=roomTime
+ if(m.start!==null?roomTime-m.start>=m.duration:m.pair.some(a=>roomTime>a.until))endMeeting()
+ }
+ for(let a of residents){
+ if(a.action!=='pair'&&roomTime>=a.until)chooseActivity(a)
+ let dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy)
+ let top=a===walker?162:122+7*a.id
+ let gain=Math.min(3.9,top/Math.max(1,d))
+ let vx=dx*gain,vy=dy*gain
+ // Steer around neighbours instead of drawing several faces on top of each other.
+ for(let b of residents)if(a!==b){
+ let u=a.x-b.x,v=a.y-b.y,r=Math.hypot(u,v)||.01
+ let gap=(a.s+b.s)*71
+ if(r<gap+42&&d>32&&u*dx+v*dy<0&&Math.hypot(a.tx-b.x,a.ty-b.y)>gap*.75){
+ let side=dx*v-dy*u>=0?-1:1
+ let turn=side*ease((gap+42-r)/52)*Math.min(125,(d-32)*2)
+ vx-=v/r*turn;vy+=u/r*turn
+ }
+ }
+ let blend=1-Math.exp(-12*dt)
+ a.vx+=(vx-a.vx)*blend;a.vy+=(vy-a.vy)*blend
+ a.x=fit(a.x+a.vx*dt,-512,512);a.y=fit(a.y+a.vy*dt,70,428)
+ a.speed=Math.hypot(a.vx,a.vy);a.pace+=a.speed*dt*.061/a.s
+ if(d<12&&a.arrived===null){
+ a.arrived=roomTime
+ if(a.action!=='pair')a.until=roomTime+a.duration
+ }
+ }
+ for(let i=0;i<residents.length;i++)for(let j=0;j<i;j++){
+ let a=residents[i],b=residents[j],dx=a.x-b.x,dy=a.y-b.y
+ let d=Math.hypot(dx,dy)||.01,gap=65*(a.s+b.s)
+ if(d>=gap)continue
+ let push=(gap-d)*(1-Math.exp(-21*dt))/d
+ let priority=o=>o.manual?4:o.arrived!==null?3:o.action==='pair'?2:1
+ let left=priority(a),right=priority(b)
+ let share=left===right ? .5 : left>right?0:1
+ a.x+=dx*push*share;a.y+=dy*push*share;b.x-=dx*push*(1-share);b.y-=dy*push*(1-share)
+ }
+ for(let a of residents){
+ a.x=fit(a.x,-515,515);a.y=fit(a.y,70,428)
+ let t=a.arrived===null?0:roomTime-a.arrived
+ let play=ease(t/.55)*ease((a.until-roomTime)/.7)
+ let facing=a.vx/160,swat=0
+ a.play=play
+ if(a.action==='play'||a.action==='eat'){
+ facing=Math.sign(itemState(a.item).x-a.x)
+ if(a.action==='play')swat=play*Math.max(0,Math.sin(t*5))
+ }
+ if(a.action==='pair'){
+ let sign=meeting.pair[0]===a?1:-1
+ facing=sign;a.play=0
+ if(meeting.start!==null){
+ let t=roomTime-meeting.start
+ a.play=ease(t/.4)*ease((meeting.duration-t)/.55)
+ if(meeting.ball)swat=a.play*Math.pow(Math.max(0,sign*Math.cos((t+.06)*PI/.88)),4)
+ else swat=a.play*(.5-.5*Math.cos(t*4))
+ }
+ }
+ let f=1-Math.exp(-8*dt)
+ let busy=a.action==='pair'||a.action==='play'||a.action==='eat'
+ a.tailSide+=((busy&&facing>0?-1:1)-a.tailSide)*f
+ a.dir+=(facing-a.dir)*f;a.swat+=(swat-a.swat)*(1-Math.exp(-18*dt))
+ a.nap+=((a.action==='sleep'?play:0)-a.nap)*f
+ }
+}
+function drawResident(a){
+ let stride=Math.min(1,a.speed/148),step=stride*Math.sin(a.pace)
+ let nod=a.action==='eat'?a.play*(.5-.5*Math.cos(roomTime*5)):0
+ let greet=a.action==='pair'&&!meeting.ball?a.play:0
+ let y=a.y-a.s*(stride*4*(1-Math.cos(a.pace*2))+a.swat*6)
+ let tilt=.04*step+a.dir*(.047*a.swat+.043*greet)
+ at(a.x,y,a.s,tilt,a.s)
+ let main=a===walker
+ painting=!main;activeCat=a.id;doze=a.nap>.35||greet>.5
+ cat(0,0,1,0,false,step,a,nod)
+ doze=painting=false;activeCat=data.kitten;end()
+ roomCat(a.id,a.x,y,a.s,8*a.dir-9*a.nap,a.nap*31+nod*16,a.tailSide)
+}
+function playBall(){
+ let m=meeting
+ if(!m?.ball||m.start===null)return
+ let [l,r]=m.pair,t=roomTime-m.start
+ let u=(1-Math.cos(PI*t/.88))/2
+ let x=(l.x+72*l.s)*(1-u)+(r.x-72*r.s)*u
+ let y=l.y*(1-u)+r.y*u-18-19*Math.abs(Math.sin(t*PI/.88))
+ let size=ease(t/.38)*ease((m.duration-t)/.42)
+ at(x,y,size,x/14)
+ e(0,0,14,14,'#e57955','#85452a',2.4)
+ p('M-13 0Q0 -7 13 0L13 5Q0 -2 -13 5Z','#fff2bc')
+ end()
+}
+
 function roomPress(ev){
  let [x,y]=point(ev),i=hitPiece(x,y)
  if(edit){
@@ -834,8 +1078,7 @@ function roomPress(ev){
  setEdit(true,i);let o=itemState(i);o.z=++data.top;grab={i,dx:o.x-x,dy:o.y-y,id:ev.pointerId};cv.setPointerCapture(ev.pointerId);return
  }
  if(patAt(x,y))return
- if(i===6||i===undefined)walkTo(x,y)
- else{let o=itemState(i);walkTo(o.x+(i===4||i===5?o.x>0?-56:56:0),o.y+(i===0?0:layouts[i][3]/2+22),i)}
+ walkTo(x,y,i===6?-1:i)
 }
 cv.onpointermove=ev=>{
  if(!ev.buttons||!panel.hidden)return
@@ -846,23 +1089,6 @@ cv.onpointermove=ev=>{
  }else if(stage==='menu'&&T-petted>.8){let x=(ev.clientX-innerWidth/2)*900/innerHeight,y=ev.clientY*900/innerHeight;if(Math.abs(x)<100&&y>250&&y<500)pat()}
 }
 cv.onpointerup=cv.onpointercancel=cv.onlostpointercapture=()=>{if(grab){save();grab=null}}
-function movePet(dt){
- let a=walker
- if(T>a.until){
- let toys=[0,2,3,4,5,12,13,17,19].filter(enabled),i=toys[Math.floor(Math.random()*toys.length)]
- if(i!=null&&Math.random()<.66){let o=itemState(i);walkTo(o.x,o.y+20,i)}
- else walkTo(pan+Math.random()*456-228,100+Math.random()*285)
- }
- let dx=a.tx-a.x,dy=a.ty-a.y,d=Math.hypot(dx,dy)
- let gain=Math.min(3.1,164/Math.max(1,d)),smooth=1-Math.exp(-11*dt)
- a.vx+=(dx*gain-a.vx)*smooth;a.vy+=(dy*gain-a.vy)*smooth
- a.x+=a.vx*dt;a.y+=a.vy*dt
- a.speed=Math.hypot(a.vx,a.vy);a.pace+=a.speed*dt*.062
- if(d<3&&a.arrived===null)a.arrived=T
- let time=a.arrived===null?0:T-a.arrived
- let playTime=ease(time/.65)*ease((a.until-T)/.85)
- a.play=playTime;a.rest=a.activity===0&&playTime>.5&&T-pats[data.kitten]>1.3
-}
 function room(dt){
  const scale=roomScale()
  lookAt(pan)
@@ -875,7 +1101,7 @@ function room(dt){
  $('#wideRoom').textContent=overview?'Крупнее':'Весь дом'
  $('#west').hidden=$('#east').hidden=overview
  $('#west').disabled=pan<=-maxPan()+1;$('#east').disabled=pan>=maxPan()-1
- if(!edit)movePet(dt)
+ if(!edit)updateRoom(dt)
  let wall=enabled(7)?fabrics[itemState(7).v][1]:'#ffd49f'
  c.fillStyle=wall;c.fillRect(-W/2,0,W,900)
  at(-pan*scale,420,scale)
@@ -897,28 +1123,19 @@ function room(dt){
  let x=(i-(stars-1)/2)*24
  at(x,-313,.76);p('M0 -13L4 -4L14 -4L6 3L9 13L0 7L-9 13L-6 3L-14 -4L-4 -4Z','#ffd569','#af702d',1.8);end()
  }
- let a=walker
  if(edit){c.save();c.setLineDash([10,8]);c.strokeStyle='#7c4629';c.lineWidth=3;c.strokeRect(-roomWidth/2,roomTop,roomWidth,roomBottom-roomTop);c.restore()}
  for(let i of stack()){
- let o=itemState(i),[,,width,height]=layouts[i],bounce=!edit&&a.activity===i&&[4,5].includes(i)?a.play:0
- at(o.x+25*bounce*Math.sin(T*3),o.y-10*bounce*(1-Math.cos(T*6)),1,.45*bounce*Math.sin(T*3))
+ let o=itemState(i),[,,width,height]=layouts[i]
+ let player=!edit&&(i===4||i===5)&&residents.find(a=>a.item===i)
+ let bounce=player?player.swat:0
+ at(o.x+(player?player.dir*bounce*22:0),o.y-19*bounce,1,.65*bounce)
  if(edit&&selected===i){c.beginPath();c.roundRect(-width/2-5,-height/2-5,width+10,height+10,14);paint('#ffffff50','#fff',7);paint(null,'#1b8365',3)}
- furnitureArt(i,o.v);end()
+ furnitureArt(i,o.v,i===3&&!edit?residents.find(a=>a.item===3)?.swat||0:0);end()
  }
  houseHits=[]
  if(!edit){
- let cats=family.map((_,i)=>i).filter(i=>i<=Math.floor(data.done/5)&&i!==data.kitten)
- for(let [i,id] of cats.entries()){
- let x=-272+i*136+12*Math.sin(T*.67+i),y=105+62*(i%2)+2*Math.cos(T*2+i)
- drawingCat(x,y,.62,id);roomCat(id,x,y,.62)
- }
- let stride=a.speed/168,playing=[3,4,5,19].includes(a.activity)?a.play:0
- let y=a.y-stride*5*(1-Math.cos(a.pace*2))-playing*6*(1-Math.cos(T*6))
- at(a.x,y,1,.045*stride*Math.sin(a.pace)+.045*playing*Math.sin(T*3))
- doze=a.rest;cat(0,0,1,0,false,stride*Math.sin(a.pace)+playing*Math.sin(T*5));doze=false;end()
- roomCat(data.kitten,a.x,y,1)
- if(a.rest){c.font='bold 27px Arial';c.fillStyle=ink;c.fillText('Z z z',a.x+45,y-115)}
-
+ for(let a of residents.slice().sort((a,b)=>a.y-b.y))drawResident(a)
+ playBall()
  }
  end()
 }
